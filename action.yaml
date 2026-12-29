@@ -238,15 +238,29 @@ runs:
         # flag. We must not let that fail this step, otherwise the
         # "Generate per-dependency reports" step (and everything downstream,
         # e.g. SW360 upload) gets skipped even though a valid report exists.
-        if [ -f "results/sbom_spdx.json" ]; then
-          SIZE=$(stat -c%s "results/sbom_spdx.json" 2>/dev/null || stat -f%z "results/sbom_spdx.json" 2>/dev/null)
-          echo "OK: results/sbom_spdx.json exists ($SIZE bytes)"
+        #
+        # The file name depends on the report format (see bom_report() in
+        # fossologyscanner.py). TEXT writes no report file, only
+        # results/*.txt, so there the scanner's exit code is the result.
+        case "${REPORT_FMT}" in
+          SPDX_JSON)      REPORT_FILE="results/sbom_spdx.json" ;;
+          SPDX_YAML)      REPORT_FILE="results/sbom_spdx.yaml" ;;
+          SPDX_RDF)       REPORT_FILE="results/sbom_spdx.rdf" ;;
+          SPDX_TAG_VALUE) REPORT_FILE="results/sbom_spdx.spdx" ;;
+          SPDX3_JSON)     REPORT_FILE="results/sbom_spdx3.jsonld" ;;
+          SPDX3_TTL)      REPORT_FILE="results/sbom_spdx3.ttl" ;;
+          SPDX3_RDF)      REPORT_FILE="results/sbom_spdx3.rdf" ;;
+          *)              exit "$SCANNER_EXIT_CODE" ;;
+        esac
+        if [ -f "$REPORT_FILE" ]; then
+          SIZE=$(stat -c%s "$REPORT_FILE" 2>/dev/null || stat -f%z "$REPORT_FILE" 2>/dev/null)
+          echo "OK: $REPORT_FILE exists ($SIZE bytes)"
           if [ "$SCANNER_EXIT_CODE" -ne 0 ]; then
             echo "::warning::FOSSology scanner flagged policy violations (exit code $SCANNER_EXIT_CODE: bit 2=license, 4=copyright, 8=keyword). Report was still generated; continuing pipeline."
           fi
           exit 0
         else
-          echo "ERROR: results/sbom_spdx.json not found - scanner failed to produce output"
+          echo "ERROR: $REPORT_FILE not found - scanner failed to produce output"
           exit 1
         fi
 
