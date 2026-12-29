@@ -57,6 +57,20 @@ def _sanitize_filename(value):
     return re.sub(r"[^A-Za-z0-9._@-]", "_", value)
 
 
+def _sanitize_version(value):
+    """Make a version string safe to use inside a filename.
+
+    Versions are copied verbatim from the SBOM, so they can contain path
+    separators (e.g. "github:user/repo#1.0.0") or characters such as ':' from
+    Debian/RPM epochs ("1:2.3-1"). A '/' makes open() fail and ':' (and the
+    other characters below) are rejected by actions/upload-artifact.
+
+    Only those characters are replaced, so ordinary versions such as
+    "1.0.0+build.1" or "2.36-9+deb12u4" keep their current filenames.
+    """
+    return re.sub(r'[/\\:*?"<>|\x00-\x1f]', "_", value)
+
+
 def _build_namespace(prefix, safe_name, pkg_ver, algo, length):
     """Build a deterministic document namespace from name + version."""
     digest = hashlib.new(algo, f"{safe_name}@{pkg_ver}".encode("utf-8")).hexdigest()
@@ -124,7 +138,8 @@ def main():
         # Build filename: {name}@{version}.spdx.json
         # Sanitize invalid filename characters but keep @ for CapyCLI matching.
         safe_name = _sanitize_filename(pkg_name)
-        filename = f"{safe_name}@{pkg_ver}.spdx.json" if pkg_ver else f"{safe_name}.spdx.json"
+        safe_ver = _sanitize_version(pkg_ver)
+        filename = f"{safe_name}@{safe_ver}.spdx.json" if pkg_ver else f"{safe_name}.spdx.json"
 
         # Build a valid, self-contained per-package SPDX document.
         per_pkg = {
